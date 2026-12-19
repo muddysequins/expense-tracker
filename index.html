@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+  <title>Expenses</title>
+
+  <!-- iOS Home Screen / PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Expenses" />
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <h1 id="headerTitle" class="header-title">Expenses</h1>
+      <button id="statusPill" class="status-pill" type="button" title="Tap to sync">
+        <span class="status-dot"></span>
+        <span id="statusText">Not set up</span>
+      </button>
+    </header>
+
+    <main class="app-main">
+      <!-- ==================== ADD VIEW ==================== -->
+      <section id="view-add" class="view active" aria-label="Add expense">
+        <div id="setupBanner" class="setup-banner hidden">
+          <span>Connect your Google Sheet to start syncing.</span>
+          <button id="openSettingsFromBanner" type="button">Set Up</button>
+        </div>
+
+        <form id="expenseForm" novalidate>
+          <!-- Currency + Amount -->
+          <div class="card amount-card">
+            <div class="amount-row">
+              <div class="field-group">
+                <label class="field-label" for="currencySelect">Currency</label>
+                <div class="select-wrap">
+                  <select id="currencySelect" class="currency-select" aria-label="Currency"></select>
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="amountInput">Amount</label>
+                <input
+                  id="amountInput"
+                  class="amount-input"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  placeholder="0.00"
+                  required
+                />
+              </div>
+            </div>
+
+            <div id="currencyOtherWrap" class="other-wrap hidden">
+              <input
+                id="currencyOtherInput"
+                type="text"
+                maxlength="5"
+                autocomplete="off"
+                autocapitalize="characters"
+                placeholder="Enter currency code (e.g. THB, SEK)"
+              />
+            </div>
+          </div>
+
+          <!-- Date, Category, Payment Method, Notes -->
+          <div class="card">
+            <div class="form-row">
+              <label class="field-label" for="dateInput">Date</label>
+              <input id="dateInput" type="date" required />
+            </div>
+
+            <div class="form-row">
+              <label class="field-label" for="categorySelect">Category</label>
+              <div class="select-wrap">
+                <select id="categorySelect" required></select>
+              </div>
+              <div id="categoryOtherWrap" class="other-wrap hidden">
+                <input
+                  id="categoryOtherInput"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Enter new category"
+                />
+                <div class="other-hint">Will be added to your Categories tab for next time.</div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label class="field-label" for="paymentSelect">Payment Method</label>
+              <div class="select-wrap">
+                <select id="paymentSelect" required></select>
+              </div>
+              <div id="paymentOtherWrap" class="other-wrap hidden">
+                <input
+                  id="paymentOtherInput"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Enter new payment method"
+                />
+                <div class="other-hint">Will be added to your Payment Methods tab for next time.</div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label class="field-label" for="notesInput">Notes (Optional)</label>
+              <input
+                id="notesInput"
+                type="text"
+                autocomplete="off"
+                placeholder="Merchant or quick note"
+              />
+            </div>
+          </div>
+
+          <button id="submitBtn" class="btn-primary" type="submit">
+            <span id="submitBtnText">Log Expense</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- ==================== RECENT VIEW ==================== -->
+      <section id="view-recent" class="view" aria-label="Recent expenses">
+        <div id="queuedSection" class="hidden">
+          <div class="section-header">
+            <h2 class="section-title">Pending Sync (Offline)</h2>
+            <button id="syncQueueBtn" class="text-btn" type="button">Sync Now</button>
+          </div>
+          <div class="card">
+            <ul id="queuedList" class="entry-list"></ul>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <h2 class="section-title">Recent Entries</h2>
+          <button id="refreshRecentBtn" class="text-btn" type="button">Refresh</button>
+        </div>
+        <div class="card">
+          <ul id="recentList" class="entry-list"></ul>
+          <div id="recentEmpty" class="empty-state hidden">
+            No expenses logged yet.
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SETTINGS VIEW ==================== -->
+      <section id="view-settings" class="view" aria-label="Settings">
+        <form id="settingsForm" novalidate>
+          <div class="section-header">
+            <h2 class="section-title">Google Sheet Connection</h2>
+          </div>
+          <div class="card">
+            <div class="form-row">
+              <label class="field-label" for="scriptUrlInput">Apps Script Web App URL</label>
+              <input
+                id="scriptUrlInput"
+                type="url"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="https://script.google.com/macros/s/.../exec"
+              />
+            </div>
+            <div class="form-row">
+              <label class="field-label" for="secretTokenInput">Secret Passphrase</label>
+              <input
+                id="secretTokenInput"
+                type="password"
+                autocomplete="off"
+                placeholder="Matches API_SECRET in Code.gs"
+              />
+            </div>
+            <div class="form-row">
+              <label class="field-label" for="loggedByInput">Your Name (Auto-tagged)</label>
+              <input
+                id="loggedByInput"
+                type="text"
+                autocomplete="given-name"
+                placeholder="e.g. Sarah or Alex"
+              />
+            </div>
+          </div>
+
+          <button id="saveSettingsBtn" class="btn-primary" type="submit">
+            Save &amp; Sync Lists
+          </button>
+
+          <div class="btn-row">
+            <button id="refreshListsBtn" class="btn-secondary" type="button">
+              Refresh Lists
+            </button>
+            <button id="shareSetupBtn" class="btn-secondary" type="button">
+              Copy Partner Link
+            </button>
+          </div>
+        </form>
+
+        <div class="section-header" style="margin-top: 22px;">
+          <h2 class="section-title">Tips</h2>
+        </div>
+        <div class="card settings-card-pad">
+          <p class="help-text">
+            <strong>Install on iPhone:</strong> Open this page in Safari, tap the
+            <strong>Share</strong> button, then tap <strong>Add to Home Screen</strong>.
+          </p>
+          <p class="help-text" style="margin-top: 10px;">
+            <strong>Share with your partner:</strong> Tap <em>Copy Partner Link</em> above and
+            text it to them. When they open it, the Sheet URL and passphrase fill in automatically
+            — they just enter their name and save.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="tab-bar" aria-label="Main navigation">
+      <button class="tab-btn active" data-tab="add" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <line x1="12" y1="8" x2="12" y2="16"></line>
+          <line x1="8" y1="12" x2="16" y2="12"></line>
+        </svg>
+        <span>Add</span>
+      </button>
+
+      <button class="tab-btn" data-tab="recent" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="8" y1="6" x2="21" y2="6"></line>
+          <line x1="8" y1="12" x2="21" y2="12"></line>
+          <line x1="8" y1="18" x2="21" y2="18"></line>
+          <line x1="3" y1="6" x2="3.01" y2="6"></line>
+          <line x1="3" y1="12" x2="3.01" y2="12"></line>
+          <line x1="3" y1="18" x2="3.01" y2="18"></line>
+        </svg>
+        <span>Recent</span>
+        <span id="queueBadge" class="tab-badge hidden">0</span>
+      </button>
+
+      <button class="tab-btn" data-tab="settings" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
